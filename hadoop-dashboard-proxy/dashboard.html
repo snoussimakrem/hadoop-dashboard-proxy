@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HADOOP CONTROL CENTER — LIVE</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#050a0f; --bg2:#080f17; --panel:#0a1520; --panel2:#0d1d2e;
+    --border:#0e4a6e; --border2:#1a6fa0;
+    --accent:#00d4ff; --accent2:#00ff88; --accent3:#ff6b35; --accent4:#ffd700;
+    --warn:#ff4455; --text:#b8d4e8; --text2:#5a8aaa; --text3:#8ab8d4;
+    --glow:0 0 20px rgba(0,212,255,0.4);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;font-size:14px;min-height:100vh;overflow-x:hidden;}
+  .header{display:flex;align-items:center;justify-content:space-between;padding:0 24px;height:60px;
+    background:linear-gradient(90deg,#020a12,var(--panel2),#020a12);
+    border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;}
+  .header-logo{display:flex;align-items:center;gap:14px;}
+  .logo-icon{width:38px;height:38px;background:conic-gradient(from 0deg,var(--accent),var(--accent2),var(--accent3),var(--accent));
+    border-radius:6px;display:flex;align-items:center;justify-content:center;
+    font-family:'Orbitron',monospace;font-weight:900;font-size:14px;color:#000;}
+  .logo-text{font-family:'Orbitron',monospace;font-weight:900;font-size:18px;letter-spacing:4px;color:#fff;}
+  .header-status{display:flex;gap:16px;align-items:center;}
+  .status-pill{display:flex;align-items:center;gap:8px;padding:5px 14px;border:1px solid;border-radius:2px;font-family:'Share Tech Mono',monospace;font-size:11px;}
+  .status-pill.ok{border-color:var(--accent2);color:var(--accent2);}
+  .status-pill.err{border-color:var(--warn);color:var(--warn);}
+  .dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:blink 1.5s ease-in-out infinite;}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+  .layout{display:flex;height:calc(100vh - 60px);}
+  .sidebar{width:220px;flex-shrink:0;background:linear-gradient(180deg,var(--panel),#060d14);
+    border-right:1px solid var(--border);overflow-y:auto;}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:10px 18px;cursor:pointer;
+    color:var(--text2);border-left:2px solid transparent;font-size:13px;font-weight:600;}
+  .nav-item:hover{color:var(--accent);border-left-color:var(--accent);}
+  .nav-item.active{color:var(--accent);border-left-color:var(--accent);}
+  .main{flex:1;overflow-y:auto;padding:20px;}
+  .page-section{display:none;}
+  .page-section.active{display:block;}
+  .metrics-row{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px;}
+  .metric-card{background:var(--panel);border:1px solid var(--border);padding:16px;position:relative;}
+  .metric-label{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--text2);margin-bottom:8px;}
+  .metric-value{font-family:'Orbitron',monospace;font-size:22px;font-weight:700;color:var(--accent);}
+  .panel{background:var(--panel);border:1px solid var(--border);margin-bottom:20px;}
+  .panel-header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;
+    background:var(--panel2);border-bottom:1px solid var(--border);}
+  .panel-title{font-family:'Orbitron',monospace;font-size:11px;font-weight:700;color:var(--accent);}
+  .btn{padding:5px 12px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:10px;
+    border:none;background:transparent;color:var(--accent);border:1px solid var(--border2);}
+  .btn:hover{background:rgba(0,212,255,.1);}
+  .data-table{width:100%;border-collapse:collapse;font-size:12px;}
+  .data-table th{padding:8px 12px;text-align:left;color:var(--text2);border-bottom:1px solid var(--border);}
+  .data-table td{padding:8px 12px;border-bottom:1px solid rgba(14,74,110,.3);}
+  .tag{display:inline-flex;padding:2px 8px;border-radius:1px;font-size:9px;}
+  .tag-live{color:var(--accent2);border:1px solid var(--accent2);}
+  .tag-dead{color:var(--warn);border:1px solid var(--warn);}
+  .loading-row{padding:20px;text-align:center;color:var(--text2);}
+  .error-box{padding:14px;border:1px solid var(--warn);color:var(--warn);margin:12px;}
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;align-items:center;justify-content:center;}
+  .modal-overlay.open{display:flex;}
+  .modal{background:var(--panel);border:1px solid var(--border2);width:500px;}
+  .modal-header{padding:14px 18px;background:var(--panel2);border-bottom:1px solid var(--border);}
+  .modal-body{padding:18px;}
+  .form-input{width:100%;padding:8px;background:rgba(0,0,0,.4);border:1px solid var(--border);color:var(--text);}
+  .close-btn{cursor:pointer;float:right;color:var(--text2);}
+  .panel-body{padding:16px;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-logo">
+    <div class="logo-icon">Hd</div>
+    <div><div class="logo-text">HADOOP</div><div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text2);letter-spacing:3px;">LIVE CONTROL</div></div>
+  </div>
+  <div class="header-status">
+    <div class="status-pill" id="nnPill"><span class="dot"></span>NAMENODE <span id="nnState">—</span></div>
+    <div class="status-pill" id="rmPill"><span class="dot"></span>YARN <span id="rmState">—</span></div>
+    <div class="status-pill" id="dnPill"><span class="dot"></span>DATANODES <span id="dnCount">—</span></div>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="nav-item active" onclick="navigate('overview',this)">📊 Overview</div>
+    <div class="nav-item" onclick="navigate('nodes',this)">💾 DataNodes</div>
+    <div class="nav-item" onclick="navigate('apps',this)">📱 YARN Apps</div>
+    <div class="nav-item" onclick="openModal()">⚙ Settings</div>
+  </div>
+
+  <div class="main">
+    <div class="page-section active" id="sec-overview">
+      <div class="metrics-row">
+        <div class="metric-card"><div class="metric-label">Cluster Health</div><div class="metric-value" id="healthScore">—%</div></div>
+        <div class="metric-card"><div class="metric-label">HDFS Used</div><div class="metric-value" id="hdfsUsed">—</div></div>
+        <div class="metric-card"><div class="metric-label">Running Apps</div><div class="metric-value" id="runningApps">—</div></div>
+        <div class="metric-card"><div class="metric-label">Live Nodes</div><div class="metric-value" id="liveNodes">—</div></div>
+        <div class="metric-card"><div class="metric-label">YARN Memory</div><div class="metric-value" id="yarnMem">—%</div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title">Cluster Details</div></div>
+        <div class="panel-body" id="clusterDetails"><div class="loading-row">Loading cluster data...</div></div>
+      </div>
+    </div>
+
+    <div class="page-section" id="sec-nodes">
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title">DataNodes</div><button class="btn" onclick="loadNodes()">⟳ Refresh</button></div>
+        <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Host</th><th>Status</th><th>Capacity</th><th>Used</th><th>Blocks</th></tr></thead><tbody id="nodesTbody"><tr><td colspan="5" class="loading-row">Loading...</td></tr></tbody></table></div>
+      </div>
+    </div>
+
+    <div class="page-section" id="sec-apps">
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title">YARN Applications</div><button class="btn" onclick="loadApps()">⟳ Refresh</button></div>
+        <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>ID</th><th>Name</th><th>User</th><th>State</th><th>Progress</th></tr></thead><tbody id="appsTbody"><tr><td colspan="5" class="loading-row">Loading...</td></tr></tbody></table></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="panel-title">⚙ Proxy Settings</div>
+      <span class="close-btn" onclick="closeModal()">✕</span>
+    </div>
+    <div class="modal-body">
+      <label style="font-size:11px;color:var(--text2);display:block;margin-bottom:6px;">PROXY URL</label>
+      <input class="form-input" id="proxyUrl" placeholder="http://localhost:8080">
+      <br><br>
+      <button class="btn" onclick="saveSettings()">Save &amp; Connect</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let PROXY = localStorage.getItem('hadoopProxy') || 'http://localhost:8080';
+
+async function apiFetch(path) {
+  const res = await fetch(PROXY + path);
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+
+async function loadOverview() {
+  try {
+    const health = await apiFetch('/api/cluster/health');
+    const hdfs = await apiFetch('/api/hdfs/info');
+
+    document.getElementById('healthScore').textContent = Math.round(health.live_nodes / health.total_nodes * 100) + '%';
+    document.getElementById('hdfsUsed').textContent = (hdfs.capacityUsedPercent || 0).toFixed(2) + '%';
+    document.getElementById('runningApps').textContent = health.apps_running || 0;
+    document.getElementById('liveNodes').textContent = health.live_nodes || 0;
+    document.getElementById('yarnMem').textContent = (health.yarn_used_percent || 0).toFixed(1) + '%';
+
+    document.getElementById('nnState').textContent = health.namenode_reachable ? 'ACTIVE' : 'DOWN';
+    document.getElementById('rmState').textContent = health.resourcemanager_reachable ? 'RUNNING' : 'DOWN';
+    document.getElementById('dnCount').textContent = (health.live_nodes || 0) + '/' + (health.total_nodes || 0);
+
+    document.getElementById('nnPill').className = 'status-pill ' + (health.namenode_reachable ? 'ok' : 'err');
+    document.getElementById('rmPill').className = 'status-pill ' + (health.resourcemanager_reachable ? 'ok' : 'err');
+    document.getElementById('dnPill').className = 'status-pill ' + (health.live_nodes > 0 ? 'ok' : 'err');
+
+    document.getElementById('clusterDetails').innerHTML =
+      '<div style="margin:8px 0">✅ NameNode: ' + (health.namenode_reachable ? 'Reachable' : 'Unreachable') + '</div>' +
+      '<div style="margin:8px 0">✅ ResourceManager: ' + (health.resourcemanager_reachable ? 'Reachable' : 'Unreachable') + '</div>' +
+      '<div style="margin:8px 0">💾 Total Memory: ' + (health.total_memory_mb || 0) + ' MB</div>' +
+      '<div style="margin:8px 0">📊 Allocated Memory: ' + (health.allocated_memory_mb || 0) + ' MB</div>' +
+      '<div style="margin:8px 0">⚡ Total vCores: ' + (health.total_vcores || 0) + '</div>' +
+      '<div style="margin:8px 0">⚠️ Under-replicated Blocks: ' + (health.under_replicated || 0) + '</div>';
+  } catch(err) {
+    document.getElementById('clusterDetails').innerHTML =
+      '<div class="error-box">❌ Cannot connect to proxy at ' + PROXY + '<br><br>Make sure the proxy is running and click Settings to configure the correct URL.</div>';
+  }
+}
+
+async function loadNodes() {
+  try {
+    const nodes = await apiFetch('/api/hdfs/datanodes');
+    if (!nodes.length) {
+      document.getElementById('nodesTbody').innerHTML = '<tr><td colspan="5" class="loading-row">No DataNodes found</td></tr>';
+      return;
+    }
+    document.getElementById('nodesTbody').innerHTML = nodes.map(function(n) {
+      return '<tr>' +
+        '<td style="font-family:monospace">' + n.host + '</td>' +
+        '<td><span class="tag tag-live">' + n.status + '</span></td>' +
+        '<td>' + (n.capacity / 1e9).toFixed(2) + ' GB</td>' +
+        '<td>' + (n.used / 1e9).toFixed(2) + ' GB</td>' +
+        '<td>' + (n.blockCount || 0) + '</td>' +
+        '</tr>';
+    }).join('');
+  } catch(err) {
+    document.getElementById('nodesTbody').innerHTML = '<tr><td colspan="5"><div class="error-box">' + err.message + '</div></td></tr>';
+  }
+}
+
+async function loadApps() {
+  try {
+    const data = await apiFetch('/api/yarn/apps?state=RUNNING');
+    if (!data.apps || !data.apps.length) {
+      document.getElementById('appsTbody').innerHTML = '<tr><td colspan="5" class="loading-row">No running applications</td></tr>';
+      return;
+    }
+    document.getElementById('appsTbody').innerHTML = data.apps.map(function(a) {
+      return '<tr>' +
+        '<td style="font-family:monospace;font-size:11px">' + a.id + '</td>' +
+        '<td>' + a.name + '</td>' +
+        '<td>' + a.user + '</td>' +
+        '<td><span class="tag tag-live">' + a.state + '</span></td>' +
+        '<td><div style="display:flex;gap:6px;align-items:center">' +
+          '<div style="width:80px;height:4px;background:#333"><div style="width:' + a.progress + '%;height:100%;background:#00ff88"></div></div>' +
+          '<span>' + a.progress + '%</span></div></td>' +
+        '</tr>';
+    }).join('');
+  } catch(err) {
+    document.getElementById('appsTbody').innerHTML = '<tr><td colspan="5"><div class="error-box">' + err.message + '</div></td></tr>';
+  }
+}
+
+function navigate(sec, el) {
+  document.querySelectorAll('.page-section').forEach(function(s) { s.classList.remove('active'); });
+  document.querySelectorAll('.nav-item').forEach(function(n) { n.classList.remove('active'); });
+  document.getElementById('sec-' + sec).classList.add('active');
+  if (el) el.classList.add('active');
+  if (sec === 'nodes') loadNodes();
+  if (sec === 'apps') loadApps();
+}
+
+function openModal() {
+  document.getElementById('proxyUrl').value = PROXY;
+  document.getElementById('settingsModal').classList.add('open');
+}
+function closeModal() { document.getElementById('settingsModal').classList.remove('open'); }
+function saveSettings() {
+  PROXY = document.getElementById('proxyUrl').value.replace(/\/+$/, '');
+  localStorage.setItem('hadoopProxy', PROXY);
+  closeModal();
+  loadOverview();
+}
+
+loadOverview();
+setInterval(loadOverview, 30000);
+</script>
+</body>
+</html>
